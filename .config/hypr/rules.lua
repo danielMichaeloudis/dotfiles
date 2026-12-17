@@ -35,3 +35,13 @@ hl.window_rule({
 	no_anim = true,
 	no_initial_focus = true,
 })
+
+-- Make feh floating with no borders.
+hl.window_rule({
+	name = "feh",
+	match = {
+		class = "feh",
+	},
+	float = true,
+	border_size = 0,
+})

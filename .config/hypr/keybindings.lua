@@ -22,7 +22,7 @@ hl.bind(mainMod .. "+ D", function()
 	hl.dispatch(hl.dsp.workspace.toggle_special("discord"))
 	return
 end, { description = "Switch to or open Discord" })
-hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { description = "Toggle floating mode" })
+hl.bind(mainMod .. " + SPACE", hl.dsp.window.float({ action = "toggle" }), { description = "Toggle floating mode" })
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(MENU), { description = "Open the Wofi application launcher" })
 hl.bind("SUPER_L", hl.dsp.exec_cmd(MENU), { release = true, description = "Open the Wofi application launcher" })
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(), { description = "Toggle pseudo mode" })
@@ -142,3 +142,11 @@ hl.bind(mainMod .. " + K", hl.dsp.exec_cmd("pkill hyprbind || hyprbind"), { desc
 
 -- Colour Picker
 hl.bind(mainMod .. " + C ", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker --autocopy"))
+
+-- Clipboard History
+hl.bind(
+	mainMod .. " + V ",
+	hl.dsp.exec_cmd(
+		"cliphist list | wofi --dmenu --pre-display-cmd \"echo '%s' | cut -f 2\" | cliphist decode | wl-copy"
+	)
+)
