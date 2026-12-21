@@ -11,7 +11,7 @@ Rectangle {
 
     signal clicked()
 
-    implicitWidth: Math.max(42, content.implicitWidth + 16)
+    implicitWidth: Math.max(42, content.implicitWidth + 10)
     Layout.fillHeight: true
     color: mouse.containsMouse ? "#4dcccccc" : "transparent"
 

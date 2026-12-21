@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Services.Pipewire
 
 Variants {
     model: Quickshell.screens
@@ -11,6 +13,14 @@ Variants {
 
         required property var modelData
         property var currentTime: new Date()
+        property var lastCpuTotal: 0
+        property var lastCpuIdle: 0
+        property var cpuUsage: 0
+        property var memUsage: 0
+        readonly property var sink: Pipewire.defaultAudioSink
+        readonly property bool ready: !!(sink && sink.ready && sink.audio)
+        readonly property bool muted: ready ? sink.audio.muted : false
+        readonly property int volumePercent: ready ? Math.round(sink.audio.volume * 100) : 0
         // Waybar-inspired palette
         readonly property color bg: "#a6191919"
         readonly property color hoverBg: "#4dcccccc"
@@ -167,27 +177,6 @@ Variants {
                     Layout.fillHeight: true
                     spacing: 0
 
-                    // CPU
-                    StatusItem {
-                        icon: ""
-                        value: "CPU"
-                        tooltipText: "CPU usage"
-                    }
-
-                    // MEMORY
-                    StatusItem {
-                        icon: ""
-                        value: "RAM"
-                        tooltipText: "Memory usage"
-                    }
-
-                    // DISK
-                    StatusItem {
-                        icon: "󰋊"
-                        value: "DISK"
-                        tooltipText: "Disk usage"
-                    }
-
                     // SYSTEM TRAY placeholder
                     StatusItem {
                         icon: "󰂚"
@@ -195,19 +184,26 @@ Variants {
                         tooltipText: "System tray"
                     }
 
+                    // CPU
+                    StatusItem {
+                        icon: ""
+                        value: bar.cpuUsage + "%"
+                        tooltipText: "CPU usage"
+                    }
+
+                    // MEMORY
+                    StatusItem {
+                        icon: ""
+                        value: bar.memUsage + "%"
+                        tooltipText: "Memory usage"
+                    }
+
                     // AUDIO
                     StatusItem {
                         icon: ""
-                        value: "100%"
+                        value: bar.volumePercent + "%"
                         tooltipText: "Volume"
                         onClicked: Quickshell.execDetached(["pwvucontrol"])
-                    }
-
-                    // NETWORK
-                    StatusItem {
-                        icon: "󰤨"
-                        value: ""
-                        tooltipText: "Network"
                     }
 
                     // CLOCK
@@ -270,6 +266,67 @@ Variants {
             onTriggered: {
                 bar.currentTime = new Date();
             }
+        }
+
+        Timer {
+            interval: 2000
+            repeat: true
+            running: true
+            triggeredOnStart: true
+            onTriggered: {
+                cpuProc.running = true;
+                memProc.running = true;
+            }
+        }
+
+        Process {
+            id: cpuProc
+
+            command: ["sh", "-c", "head -1 /proc/stat"]
+            Component.onCompleted: running = true
+
+            stdout: SplitParser {
+                onRead: (data) => {
+                    if (!data)
+                        return ;
+
+                    var p = data.trim().split(/\s+/);
+                    var idle = parseInt(p[4]) + parseInt(p[5]);
+                    var total = p.slice(1, 8).reduce((a, b) => {
+                        return a + parseInt(b);
+                    }, 0);
+                    if (bar.lastCpuTotal > 0)
+                        bar.cpuUsage = Math.round(100 * (1 - (idle - bar.lastCpuIdle) / (total - bar.lastCpuTotal)));
+
+                    bar.lastCpuTotal = total;
+                    bar.lastCpuIdle = idle;
+                }
+            }
+
+        }
+
+        Process {
+            id: memProc
+
+            command: ["sh", "-c", "free | grep Mem"]
+            Component.onCompleted: running = true
+
+            stdout: SplitParser {
+                onRead: (data) => {
+                    if (!data)
+                        return ;
+
+                    var parts = data.trim().split(/\s+/);
+                    var total = parseInt(parts[1]) || 1;
+                    var used = parseInt(parts[2]) || 0;
+                    bar.memUsage = Math.round(100 * used / total);
+                }
+            }
+
+        }
+
+        PwObjectTracker {
+            objects: bar.sink ? [bar.sink] : []
         }
 
     }
