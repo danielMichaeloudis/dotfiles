@@ -1,8 +1,9 @@
 require("variables")
 
-hl.xwayland = {
+hl.config({ xwayland = {
 	force_zero_scaling = true,
-}
+	use_nearest_neighbor = false,
+} })
 ------------------
 ---- MONITORS ----
 ------------------

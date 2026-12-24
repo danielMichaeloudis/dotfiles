@@ -4,6 +4,8 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import Quickshell.Services.SystemTray
+import Quickshell.Widgets
 
 Variants {
     model: Quickshell.screens
@@ -32,7 +34,7 @@ Variants {
         readonly property var workspaceIcons: ["󰎤", "󰎧", "󰎪", "󰎭", "󰎱", "󰎳", "󰎶", "󰎹", "󰎼", "󰽽"]
 
         screen: modelData
-        height: 45
+        implicitHeight: 45
         color: "transparent"
         aboveWindows: false
         exclusiveZone: height
@@ -79,12 +81,10 @@ Variants {
                         implicitWidth: 58
                         color: launcherMouse.containsMouse ? bar.hoverBg : "transparent"
 
-                        Text {
+                        IconImage {
                             anchors.centerIn: parent
-                            text: ""
-                            color: bar.accent
-                            font.family: "FantasqueSansM Nerd Font Propo"
-                            font.pixelSize: 35
+                            implicitSize: 32
+                            source: Quickshell.iconPath("/usr/share/icons/cachyos.svg")
                         }
 
                         MouseArea {
@@ -166,16 +166,97 @@ Variants {
 
                     }
 
+                    Row {
+                        Layout.fillHeight: true
+                        spacing: 1.5
+
+                        Repeater {
+                            model: Hyprland.toplevels.values.filter((w) => {
+                                return w.monitor && w.monitor.name === bar.screen.name && (w.workspace.id > 0 || w.activated);
+                            }).sort((a, b) => {
+                                return a.workspace.id - b.workspace.id;
+                            })
+
+                            delegate: Rectangle {
+                                required property var modelData
+                                readonly property var ws: modelData
+                                readonly property bool isFocused: ws.activated
+                                // readonly property string appId: modelData.wayland?.appId ?? modelData.lastIpcObject?.class ?? ""
+                                readonly property string appId: modelData.wayland && modelData.wayland.appId ? modelData.wayland.appId : modelData.lastIpcObject && modelData.lastIpcObject.class ? modelData.lastIpcObject.class : ""
+                                readonly property var desktopEntry: appId !== "" ? DesktopEntries.heuristicLookup(appId) : null
+
+                                width: 48
+                                height: 45
+                                color: workspaceMouse.containsMouse ? bar.hoverBg : "transparent"
+
+                                IconImage {
+                                    source: Quickshell.iconPath(desktopEntry && desktopEntry.icon ? desktopEntry.icon : appId, "application-x-executable")
+                                    anchors.centerIn: parent
+                                    implicitSize: 32
+                                }
+
+                                Rectangle {
+                                    visible: parent.isFocused
+                                    anchors.bottom: parent.bottom
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: parent.width
+                                    height: 3
+                                    color: bar.foreground
+                                }
+
+                                MouseArea {
+                                    id: workspaceMouse
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: modelData.workspace.activate()
+                                }
+
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: 250
+                                    }
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+
                 }
 
                 Item {
                     Layout.fillWidth: true
                 }
 
+                RowLayout {
+                    spacing: 6
+
+                    Repeater {
+                        model: SystemTray.items
+
+                        delegate: Image {
+                            required property var modelData
+
+                            source: modelData.icon
+                            sourceSize: Qt.size(16, 16)
+                            fillMode: Image.PreserveAspectFit
+                            visible: modelData.status !== SystemTrayStatus.Passive
+                        }
+
+                    }
+
+                }
+
                 // RIGHT SIDE
                 RowLayout {
                     Layout.fillHeight: true
-                    spacing: 0
+                    spacing: {
+                        console.log(SystemTray.items.values);
+                        return 0;
+                    }
 
                     // SYSTEM TRAY placeholder
                     StatusItem {
@@ -200,7 +281,7 @@ Variants {
 
                     // AUDIO
                     StatusItem {
-                        icon: ""
+                        icon: bar.muted ? "" : (bar.volumePercent >= 75) ? "" : (bar.volumePercent >= 50) ? "" : (bar.volumePercent >= 25) ? "" : ""
                         value: bar.volumePercent + "%"
                         tooltipText: "Volume"
                         onClicked: Quickshell.execDetached(["pwvucontrol"])
